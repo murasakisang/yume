@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b0a0c;
+  --color-ink-2: #100e14;
+  --color-ink-3: #191620;
+  --color-ink-4: #221e2a;
+  --color-paper: #f2ece2;
+  --color-paper-dim: #b6ada1;
+  --color-paper-faint: #837b72;
+  --color-verm: #d9503c;
+  --color-verm-soft: #f08a72;
+  --color-jade: #6fa893;
+  --color-gold: #c9a227;
+  --font-serif: "Yume serif", "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
+  --font-sans: "Yume sans", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Paper grain: one static layer, no animation, darkens nothing below 3%. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-verm) 55%, transparent);
+    color: #fff;
+  }
+
+  textarea,
+  input {
+    caret-color: var(--color-verm-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-verm) 70%, transparent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-4) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-ink-4);
+    border-radius: 99px;
+    border: 3px solid var(--color-ink);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #2f2a3a;
+  }
+}
+
+/* ── narrative ─────────────────────────────────────────────── */
+
+.prose-story {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.95;
+  letter-spacing: 0.012em;
+  color: #e9e2d6;
+  max-width: 44ch;
+}
+
+.prose-story p + p {
+  margin-top: 1.05em;
+}
+
+.prose-story em {
+  font-style: italic;
+  color: var(--color-gold);
+}
+
+.prose-story q,
+.prose-story .speech {
+  color: #fbf6ec;
+}
+
+.fade-turn {
+  animation: fade-turn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fade-turn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.choice-chip {
+  animation: fade-turn 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-turn,
+  .choice-chip {
+    animation: none;
+  }
+}
+
+/* ── small parts ───────────────────────────────────────────── */
+
+.hairline {
+  border-color: color-mix(in oklab, var(--color-paper) 12%, transparent);
+}
+
+.art-panel {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.art-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 5, 8, 0) 22%, rgba(6, 5, 8, 0.94) 100%);
+}
+
+/* A still, not a gradient: soft horizontal strata that fade out across the frame. */
+.art-fog {
+  position: absolute;
+  inset: -12%;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(242, 236, 226, 0.05) 0 1px,
+    transparent 1px 22px
+  );
+  -webkit-mask-image: radial-gradient(115% 85% at 28% 18%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(115% 85% at 28% 18%, #000 0%, transparent 76%);
+}
+
+.art-rule {
+  display: block;
+  width: 34px;
+  height: 1px;
+  background: color-mix(in oklab, var(--color-verm) 85%, transparent);
+}
+
+.art-title {
+  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.glyph {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 0.8;
+  color: color-mix(in oklab, var(--color-paper) 18%, transparent);
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+
+.stat-bar {
+  height: 3px;
+  background: color-mix(in oklab, var(--color-paper) 12%, transparent);
+  overflow: hidden;
+}
+
+.stat-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-verm), var(--color-verm-soft));
+  transition: width 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-primary {
+  background: var(--color-verm);
+  color: #fff7f2;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 8px 24px -12px rgba(217, 80, 60, 0.9);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.btn-primary:hover {
+  background: #e2604a;
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled {
+  background: #4a3b38;
+  box-shadow: none;
+  color: #b6ada1;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--color-paper) 16%, transparent);
+  outline-offset: 6px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--color-verm);
+  border: 2px solid var(--color-ink);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--color-verm);
+  border: 2px solid var(--color-ink);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 3px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--color-paper) 16%, transparent);
+}

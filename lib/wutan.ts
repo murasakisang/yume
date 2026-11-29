@@ -268,8 +268,8 @@ export const WUTAN_STORY: Story = {
   rating: "16+",
   art: { from: "#20131b", via: "#75382a", to: "#101017" },
   cover: {
-    src: "/story-art/doupocangqiong-comic-cover.jpg",
-    alt: "腾讯动漫《斗破苍穹》漫画封面，萧炎挥出一道碧色斗气",
+    src: "/story-art/doupocangqiong-cover-baidu.jpg",
+    alt: "《斗破苍穹》封面",
   },
   world: "加玛帝国的乌坦城，萧家靠斗气修行立足。曾经最受瞩目的少年萧炎，三年前突然留不住自己练出的斗气。全篇依据天蚕土豆《斗破苍穹》的主要事件改编。",
   playerRole: "你扮演萧炎。从家族测验开始，可以沿原著走完主线，也可以改变关键决定，走向不同的结局。",

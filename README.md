@@ -91,11 +91,9 @@
 ## 本地开发 / 部署
 
 ```bash
-cd /home/ubuntu/yume
-npm install
-cp .env.local.example .env.local   # 填 APP_PASSWORD / APP_SECRET
+npm ci
+# 根据 MIGRATION.md 将本地开发所需的变量写入 .env.local
 npm run dev                        # http://localhost:3000
-npm run build && sudo systemctl restart yume
 ```
 
 在设置页填写自己的模型接口、模型名和 API Key。浏览器直接请求模型接口，服务商需允许余白站点跨域访问。
@@ -151,3 +149,12 @@ lib/
   memory.ts      滚动摘要
   seed.ts        四部作品与人物、设定集
 ```
+
+## 当前部署（Oracle · `isekai.ggff.net`）
+
+- Caddy 将流量转发到 `localhost:3000`。Oracle 上的 Next.js 也用 `next start --hostname localhost --port 3000` 启动，避免代理握手重复跳转。
+- 当前使用现有 Clerk 应用的 **Development** 实例。Oracle 通过 systemd 环境文件加载配置，`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` 必须在构建时可用。
+- `CLERK_APP_ORIGIN` 设为 `https://isekai.ggff.net`。迁移测试时填新站点的完整 HTTPS 地址，正式切换时再改回正式域名。
+- 剧本素材库在 `data/wutan-epub.db`。线上玩家存档和密钥需要单独迁移。
+
+详见 [迁移与部署](MIGRATION.md)。

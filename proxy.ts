@@ -14,6 +14,19 @@ const OPEN = [
   "/robots.txt",
 ];
 
+/**
+ * Next turns `NextResponse.next()` into an internal proxy request back to the
+ * server's own listen address (`localhost:3000`), so those requests arrive with
+ * an internal forwarded host. They must not be bounced to the public origin or
+ * the handshake/rewrite loop never ends.
+ */
+const INTERNAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
+
+function isInternalHost(host: string): boolean {
+  const hostname = host.replace(/^\[/, "").replace(/\]:\d+$/, "").replace(/:\d+$/, "").replace(/\]$/, "");
+  return INTERNAL_HOSTNAMES.has(hostname.toLowerCase());
+}
+
 async function legacyProxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (OPEN.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
@@ -51,7 +64,11 @@ const accountProxy = clerkEnabled() ? clerkMiddleware(async (auth, request) => {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "未登录" }, { status: 401 });
   }
-  return session.redirectToSignIn({ returnBackUrl: new URL(pathname + search, clerkOrigin).href });
+  // Build the redirect ourselves: Clerk derives it from the request URL, which
+  // behind the proxy is the internal http://localhost:3000 origin.
+  const signIn = new URL("/sign-in", clerkOrigin);
+  signIn.searchParams.set("redirect_url", new URL(pathname + search, clerkOrigin).href);
+  return NextResponse.redirect(signIn);
 }, {
   authorizedParties: clerkOrigins(),
   jwtKey: process.env.CLERK_JWT_KEY,
@@ -61,14 +78,14 @@ const accountProxy = clerkEnabled() ? clerkMiddleware(async (auth, request) => {
 
 export default async function proxy(request: NextRequest, event: Parameters<NonNullable<typeof accountProxy>>[1]) {
   if (!accountProxy) return legacyProxy(request);
-  // Behind Caddy the request reaches us over http://localhost:3000, so compare
-  // the forwarded host header rather than nextUrl.origin.
+  // Behind Caddy the public request reaches us over http://localhost:3000, so
+  // compare the forwarded host header rather than nextUrl.origin.
   const host = (
     request.headers.get("x-forwarded-host") ??
     request.headers.get("host") ??
     request.nextUrl.host
   ).split(",")[0].trim();
-  if (!clerkOrigins().some((allowed) => new URL(allowed).host === host)) {
+  if (!isInternalHost(host) && !clerkOrigins().some((allowed) => new URL(allowed).host === host)) {
     const target = new URL(clerkOrigin);
     target.pathname = request.nextUrl.pathname;
     target.search = request.nextUrl.search;

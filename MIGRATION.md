@@ -1,80 +1,35 @@
-# 迁移快照说明（2026-11-26）
+# isekai 迁移与部署
 
-这个仓库是从旧 Oracle 服务器 `instance-20261104-1653`（138.2.51.99，即将回收）整目录导出的快照，
-用来在新机器上复原「余白 · AI 互动小说」。
+项目当前运行在 Oracle 的 `https://isekai.ggff.net`，使用 Node.js 22、Next.js 16 和 SQLite。GitHub 仓库为私有仓库，包含应用源码、静态资源和剧本素材库。
 
-## 一、代码
-
-约 45 MB，已排除 `node_modules/`、`.next/`、`tsconfig.tsbuildinfo`。
-版本与旧机一致：Next.js 16 App Router + React 19 + TypeScript + Tailwind v4，数据库用内置 `node:sqlite`。
-
-## 二、数据（`data/`）
-
-| 文件 | 内容 | 大小 |
-|---|---|---|
-| `data/wutan-epub.db` | 《巫谈》素材库：`chapters` 1646 条、`passages` 6159 条 | 21 MB |
-| `data/yume.db` | 站点主库：`sessions` / `messages` / `free_usage` / `meta` | 319 KB |
-
-两个库都是用 SQLite 在线备份（`.backup`）导出的**一致快照**，导出时旧机上的服务仍在运行，
-所以 WAL 里的内容已经合并进去了，直接可用，不需要 `-wal` / `-shm` 文件。
-
-`yume.db` 导出时是空的（0 行）——旧机上还没有真实存档，新机可以直接从零开始。
-
-## 三、环境变量
-
-`.env.local` 已经刻意提交进这个仓库（`.gitignore` 里本来是忽略 `.env*` 的，这里用了 `git add -f`），
-因为旧机一旦回收，`FREE_MODEL_API_KEY`、`APP_SECRET`、Clerk 密钥就再也拿不回来了。
-
-包含：
-
-- `APP_PASSWORD` / `APP_SECRET` — 站点门禁密码与 cookie 签名密钥
-- `FREE_MODEL_BASE_URL` / `FREE_MODEL_NAME` / `FREE_MODEL_API_KEY` / `FREE_DAILY_TURNS` — 本站免费模型通道（SCNet）
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` — Clerk 访客登录（可选）
-
-⚠️ **这个仓库是 private，请不要改成 public。** 如果哪天想公开代码，先把 `.env.local` 从历史里摘掉
-（`git rm --cached .env.local` 只是停止跟踪，历史里还在，需要重写历史或用 `git filter-repo`）。
-
-## 四、在新机器上跑起来
+## 构建与启动
 
 ```bash
 npm ci
 npm run build
-NODE_ENV=production node node_modules/next/dist/bin/next start -p 3000
+npm run start -- --hostname 0.0.0.0 --port "${PORT:-3000}"
 ```
 
-systemd unit 参考（旧机原文）：
+上面的启动命令适用于 Cloady 等容器平台。将平台的 HTTP 服务端口与启动端口设为同一个值。Oracle 原部署由 Caddy 转发到 `localhost:3000`，其启动参数见 README。
 
-```ini
-[Unit]
-Description=Yume — AI interactive novel (Next.js)
-After=network.target
+## 配置
 
-[Service]
-Type=simple
-User=ubuntu
-WorkingDirectory=/home/ubuntu/yume
-Environment=NODE_ENV=production
-Environment=NODE_OPTIONS=--no-warnings
-Environment=PORT=3000
-ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 3000
-Restart=always
-RestartSec=3
+在平台的环境变量面板配置需要的值。Oracle 当前通过 `/etc/yume/clerk.env`、`/etc/yume/free-model.env` 和 `/etc/yume/gate.env` 加载配置。
 
-[Install]
-WantedBy=multi-user.target
-```
+| 变量 | 用途 |
+| --- | --- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | 在构建和运行环境中配置当前 Clerk Development 的公开密钥 |
+| `CLERK_SECRET_KEY` | 在运行环境中配置同一 Clerk 实例的私钥 |
+| `CLERK_APP_ORIGIN` | 当前部署的完整 HTTPS 地址 |
+| `YUME_DATA_DIR` | 持久化存储卷的挂载路径 |
+| `FREE_MODEL_BASE_URL`、`FREE_MODEL_NAME`、`FREE_MODEL_API_KEY` | 启用站点免费模型通道时配置 |
+| `APP_SECRET`、`APP_PASSWORD` | 使用旧密码门禁时配置 |
 
-Caddy 反代（旧机只用这一段，HTTPS 自动签）：
+沿用当前 Clerk 实例，以便迁移后的账号仍能关联原有存档。把密钥保存在部署平台的环境变量配置中。
 
-```
-story.murasaki.loc.cc, story.138-2-51-99.sslip.io {
-	encode zstd gzip
-	reverse_proxy 127.0.0.1:3000 {
-		flush_interval -1
-	}
-}
-```
+## 数据与切换
 
-注意：`loc.cc` 这个域名在 Let's Encrypt 上被同域邻居占满了配额（HTTP 429），旧机的证书是从 ZeroSSL 签的。
-新机如果签不出证书，把 `story.murasaki.loc.cc` 那一段换成 `rss.138-2-51-99.sslip.io` 那种 `sslip.io` 名字，
-或者直接用旧证书（见 `murasaki-certs` 仓库）。
+1. 只运行一个应用副本，把持久化卷挂到 `YUME_DATA_DIR`。确保应用用户可写。
+2. 将仓库里的 `data/wutan-epub.db` 复制到存储卷。挂载存储卷后，应用从卷内读取素材。
+3. 用 SQLite 的在线备份功能导出 Oracle 上的 `/opt/yume/data/yume.db`，把生成的一致快照复制到卷中作为 `yume.db`。数据库使用 WAL，备份能包括尚未合并到主文件的已提交记录。
+4. 在临时 HTTPS 地址验证登录、存档和续写。切换前暂停旧站写入，做最终备份和同步，再把 `CLERK_APP_ORIGIN` 改成 `https://isekai.ggff.net`，并更新该域名的 DNS。
